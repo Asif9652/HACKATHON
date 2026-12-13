@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+theme {
+  --color-ink: #172321;
+  --color-paper: #f7f8f5;
+  --color-moss: #37665a;
+  --color-lime: #d8f06a;
+}
+
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: #172321;
+  background: #f7f8f5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.briefready-liquid-wave {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+  animation: briefready-liquid-drift 26s ease-in-out infinite;
+}
+
+.briefready-liquid-wave--two {
+  animation-duration: 34s;
+  animation-direction: reverse;
+}
+
+.briefready-liquid-wave--three {
+  animation-duration: 21s;
+  animation-direction: alternate;
+}
+
+@keyframes briefready-liquid-drift {
+  0%,
+  100% {
+    transform: translate3d(-1.2%, 0, 0) rotate(-1deg) scale(1);
+  }
+
+  50% {
+    transform: translate3d(1.2%, 1%, 0) rotate(1deg) scale(1.025);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .briefready-liquid-wave {
+    animation: none;
+    will-change: auto;
+  }
+}
+
+::selection {
+  color: #172321;
+  background: #d8f06a;
+}

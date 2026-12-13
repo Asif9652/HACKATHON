@@ -1,0 +1,273 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #172321;
+  --color-paper: #f7f8f5;
+  --color-moss: #37665a;
+  --color-lime: #d8f06a;
+}
+
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: #172321;
+  background: #f7f8f5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.briefready-primary-action {
+  display: flex;
+  width: 100%;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid #172321 !important;
+  border-radius: 0.75rem;
+  background: #172321 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  opacity: 1 !important;
+  box-shadow: 0 8px 20px rgb(23 35 33 / 14%);
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.briefready-primary-action:hover:not(:disabled) {
+  border-color: #37665a !important;
+  background: #37665a !important;
+}
+
+.briefready-primary-action:focus-visible {
+  outline: 3px solid rgb(37 99 235 / 45%);
+  outline-offset: 3px;
+}
+
+.briefready-primary-action:disabled {
+  border-color: #53635f !important;
+  background: #53635f !important;
+  color: #ffffff !important;
+  cursor: wait;
+  opacity: 1 !important;
+}
+
+.briefready-primary-action--compact {
+  width: auto;
+  min-height: 2.5rem;
+  flex-shrink: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+aside[aria-label="Saved briefs"] > div:first-child > button[type="button"] {
+  min-width: 7.5rem;
+  min-height: 2.5rem;
+  flex-shrink: 0;
+  border: 1px solid #172321 !important;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #172321 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
+  white-space: nowrap;
+  opacity: 1 !important;
+}
+
+aside[aria-label="Saved briefs"] > div:first-child > button[type="button"]:hover {
+  border-color: #37665a !important;
+  background: #37665a !important;
+}
+
+.briefready-liquid-wave {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, filter;
+  animation: briefready-liquid-drift 9s ease-in-out infinite;
+}
+
+.briefready-liquid-wave--two {
+  animation-duration: 11s;
+  animation-direction: reverse;
+}
+
+.briefready-liquid-wave--three {
+  animation-duration: 7s;
+  animation-direction: alternate;
+}
+
+.briefready-floating-orb {
+  animation: briefready-orb-float 5.5s ease-in-out infinite;
+}
+
+.briefready-floating-orb--slow {
+  animation-duration: 7s;
+  animation-direction: alternate;
+}
+
+.briefready-live-scene {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  perspective: 1100px;
+  transform-style: preserve-3d;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 1.75rem;
+  background:
+    radial-gradient(ellipse at 15% 12%, rgba(129, 140, 248, 0.26), transparent 38%),
+    radial-gradient(ellipse at 88% 82%, rgba(56, 189, 248, 0.22), transparent 36%),
+    linear-gradient(135deg, rgba(248, 247, 255, 0.96), rgba(240, 247, 255, 0.95) 48%, rgba(251, 247, 255, 0.96));
+}
+
+.briefready-live-scene::before {
+  position: absolute;
+  inset: -20%;
+  content: "";
+  background: conic-gradient(from 45deg at 50% 50%, transparent, rgba(167, 139, 250, 0.13), transparent 32%, rgba(56, 189, 248, 0.11), transparent 68%);
+  filter: blur(38px);
+  animation: briefready-scene-turn 18s linear infinite;
+}
+
+.briefready-live-scene__waves {
+  position: absolute;
+  width: 125%;
+  height: 125%;
+  inset: -12% -12%;
+  opacity: 0.75;
+  filter: drop-shadow(0 16px 30px rgba(91, 79, 185, 0.12));
+}
+
+.briefready-live-scene__wave {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: briefready-scene-wave 9s ease-in-out infinite alternate;
+}
+
+.briefready-live-scene__wave--two { animation-duration: 11s; animation-direction: alternate-reverse; }
+.briefready-live-scene__wave--shine { animation-duration: 7s; }
+
+.briefready-live-scene__orb {
+  position: absolute;
+  z-index: 1;
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 9999px;
+  background: radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.95), rgba(193, 185, 255, 0.46) 26%, rgba(87, 173, 245, 0.17) 63%, rgba(255, 255, 255, 0.12));
+  box-shadow: inset -8px -10px 18px rgba(95, 75, 185, 0.12), inset 5px 5px 14px rgba(255, 255, 255, 0.8), 0 18px 42px rgba(93, 91, 183, 0.13);
+  backdrop-filter: blur(3px);
+  transform-style: preserve-3d;
+  animation: briefready-scene-float 5.5s ease-in-out infinite;
+}
+
+.briefready-live-scene__orb--one { top: 9%; left: 16%; width: 54px; height: 54px; }
+.briefready-live-scene__orb--two { top: 62%; right: 8%; width: 78px; height: 78px; animation-delay: -4s; animation-duration: 6.5s; }
+.briefready-live-scene__orb--three { bottom: 8%; left: 42%; width: 34px; height: 34px; animation-delay: -7s; animation-duration: 5s; }
+
+.briefready-live-scene__ribbon {
+  position: absolute;
+  z-index: 1;
+  width: 56%;
+  height: 29%;
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  border-radius: 50%;
+  transform-style: preserve-3d;
+  box-shadow: inset 0 8px 24px rgba(255, 255, 255, 0.34), 0 12px 38px rgba(116, 99, 199, 0.1);
+  transform: rotateX(64deg) rotateZ(-25deg);
+  animation: briefready-scene-ribbon 8s ease-in-out infinite alternate;
+}
+
+.briefready-live-scene__ribbon--one { top: 19%; right: -7%; }
+.briefready-live-scene__ribbon--two { bottom: 2%; left: -11%; width: 48%; height: 23%; animation-delay: -5s; animation-duration: 10s; animation-direction: alternate-reverse; }
+
+@keyframes briefready-liquid-drift {
+  0%,
+  100% {
+    transform: translate3d(-1.2%, 0, 0) rotate(-1deg) scale(1);
+    filter: hue-rotate(0deg);
+  }
+
+  50% {
+    transform: translate3d(1.2%, 1%, 0) rotate(1deg) scale(1.025);
+    filter: hue-rotate(14deg);
+  }
+}
+
+@keyframes briefready-orb-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(0, -14px, 0);
+  }
+}
+
+@keyframes briefready-scene-float {
+  0%, 100% { transform: translate3d(0, 0, 18px) rotateY(-12deg); }
+  50% { transform: translate3d(12px, -22px, 52px) rotateY(15deg); }
+}
+
+@keyframes briefready-scene-wave {
+  from { transform: translate3d(-1.2%, 0, 0) rotate(-1deg) scale(1); }
+  to { transform: translate3d(1.2%, 1%, 0) rotate(1deg) scale(1.035); }
+}
+
+@keyframes briefready-scene-ribbon {
+  from { transform: rotateX(64deg) rotateZ(-28deg) translate3d(-1%, 0, 0); }
+  to { transform: rotateX(67deg) rotateZ(-20deg) translate3d(2%, -6%, 35px); }
+}
+
+@keyframes briefready-scene-turn {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .briefready-liquid-wave,
+  .briefready-floating-orb,
+  .briefready-live-scene::before,
+  .briefready-live-scene__orb,
+  .briefready-live-scene__ribbon,
+  .briefready-live-scene__wave {
+    animation: none;
+    will-change: auto;
+  }
+}
+
+::selection {
+  color: #ffffff;
+  background: #2563eb;
+}

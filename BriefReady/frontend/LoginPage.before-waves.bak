@@ -1,0 +1,1158 @@
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  isSupabaseConfigured,
+  setRememberSession,
+  supabase,
+} from "./supabase";
+
+type AuthMethod = "email" | "phone";
+type AccountMode = "login" | "signup";
+type EmailMode = "password" | "otp";
+type OAuthProvider = "google" | "github";
+type CountryOption = {
+  iso: string;
+  name: string;
+  dialCode: string;
+  flag: string;
+};
+
+// Calling codes for countries and territories. Actual SMS delivery depends on
+// the countries supported by your Supabase project's configured SMS provider.
+const COUNTRY_CALLING_CODES: ReadonlyArray<readonly [string, string]> = [
+  ["AC", "247"], ["AD", "376"], ["AE", "971"], ["AF", "93"], ["AG", "1"], ["AI", "1"], ["AL", "355"], ["AM", "374"], ["AO", "244"], ["AQ", "672"], ["AR", "54"], ["AS", "1"], ["AT", "43"], ["AU", "61"], ["AW", "297"], ["AX", "358"], ["AZ", "994"],
+  ["BA", "387"], ["BB", "1"], ["BD", "880"], ["BE", "32"], ["BF", "226"], ["BG", "359"], ["BH", "973"], ["BI", "257"], ["BJ", "229"], ["BL", "590"], ["BM", "1"], ["BN", "673"], ["BO", "591"], ["BQ", "599"], ["BR", "55"], ["BS", "1"], ["BT", "975"], ["BV", "47"], ["BW", "267"], ["BY", "375"], ["BZ", "501"],
+  ["CA", "1"], ["CC", "61"], ["CD", "243"], ["CF", "236"], ["CG", "242"], ["CH", "41"], ["CI", "225"], ["CK", "682"], ["CL", "56"], ["CM", "237"], ["CN", "86"], ["CO", "57"], ["CR", "506"], ["CU", "53"], ["CV", "238"], ["CW", "599"], ["CX", "61"], ["CY", "357"], ["CZ", "420"],
+  ["DE", "49"], ["DJ", "253"], ["DK", "45"], ["DM", "1"], ["DO", "1"], ["DZ", "213"],
+  ["EC", "593"], ["EE", "372"], ["EG", "20"], ["EH", "212"], ["ER", "291"], ["ES", "34"], ["ET", "251"],
+  ["FI", "358"], ["FJ", "679"], ["FK", "500"], ["FM", "691"], ["FO", "298"], ["FR", "33"],
+  ["GA", "241"], ["GB", "44"], ["GD", "1"], ["GE", "995"], ["GF", "594"], ["GG", "44"], ["GH", "233"], ["GI", "350"], ["GL", "299"], ["GM", "220"], ["GN", "224"], ["GP", "590"], ["GQ", "240"], ["GR", "30"], ["GS", "500"], ["GT", "502"], ["GU", "1"], ["GW", "245"], ["GY", "592"],
+  ["HK", "852"], ["HM", "672"], ["HN", "504"], ["HR", "385"], ["HT", "509"], ["HU", "36"],
+  ["ID", "62"], ["IE", "353"], ["IL", "972"], ["IM", "44"], ["IN", "91"], ["IO", "246"], ["IQ", "964"], ["IR", "98"], ["IS", "354"], ["IT", "39"],
+  ["JE", "44"], ["JM", "1"], ["JO", "962"], ["JP", "81"],
+  ["KE", "254"], ["KG", "996"], ["KH", "855"], ["KI", "686"], ["KM", "269"], ["KN", "1"], ["KP", "850"], ["KR", "82"], ["KW", "965"], ["KY", "1"], ["KZ", "7"],
+  ["LA", "856"], ["LB", "961"], ["LC", "1"], ["LI", "423"], ["LK", "94"], ["LR", "231"], ["LS", "266"], ["LT", "370"], ["LU", "352"], ["LV", "371"], ["LY", "218"],
+  ["MA", "212"], ["MC", "377"], ["MD", "373"], ["ME", "382"], ["MF", "590"], ["MG", "261"], ["MH", "692"], ["MK", "389"], ["ML", "223"], ["MM", "95"], ["MN", "976"], ["MO", "853"], ["MP", "1"], ["MQ", "596"], ["MR", "222"], ["MS", "1"], ["MT", "356"], ["MU", "230"], ["MV", "960"], ["MW", "265"], ["MX", "52"], ["MY", "60"], ["MZ", "258"],
+  ["NA", "264"], ["NC", "687"], ["NE", "227"], ["NF", "672"], ["NG", "234"], ["NI", "505"], ["NL", "31"], ["NO", "47"], ["NP", "977"], ["NR", "674"], ["NU", "683"], ["NZ", "64"],
+  ["OM", "968"], ["PA", "507"], ["PE", "51"], ["PF", "689"], ["PG", "675"], ["PH", "63"], ["PK", "92"], ["PL", "48"], ["PM", "508"], ["PN", "64"], ["PR", "1"], ["PS", "970"], ["PT", "351"], ["PW", "680"], ["PY", "595"],
+  ["QA", "974"], ["RE", "262"], ["RO", "40"], ["RS", "381"], ["RU", "7"], ["RW", "250"],
+  ["SA", "966"], ["SB", "677"], ["SC", "248"], ["SD", "249"], ["SE", "46"], ["SG", "65"], ["SH", "290"], ["SI", "386"], ["SJ", "47"], ["SK", "421"], ["SL", "232"], ["SM", "378"], ["SN", "221"], ["SO", "252"], ["SR", "597"], ["SS", "211"], ["ST", "239"], ["SV", "503"], ["SX", "1721"], ["SY", "963"], ["SZ", "268"],
+  ["TC", "1"], ["TD", "235"], ["TF", "262"], ["TG", "228"], ["TH", "66"], ["TJ", "992"], ["TK", "690"], ["TL", "670"], ["TM", "993"], ["TN", "216"], ["TO", "676"], ["TR", "90"], ["TT", "1"], ["TV", "688"], ["TW", "886"], ["TZ", "255"],
+  ["UA", "380"], ["UG", "256"], ["UM", "1"], ["US", "1"], ["UY", "598"], ["UZ", "998"], ["VA", "39"], ["VC", "1"], ["VE", "58"], ["VG", "1"], ["VI", "1"], ["VN", "84"], ["VU", "678"], ["WF", "681"], ["WS", "685"], ["XK", "383"], ["YE", "967"], ["YT", "262"], ["ZA", "27"], ["ZM", "260"], ["ZW", "263"],
+];
+
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+const countries: CountryOption[] = COUNTRY_CALLING_CODES
+  .map(([iso, dialCode]) => ({
+    iso,
+    dialCode,
+    name: regionNames.of(iso) ?? iso,
+    flag: String.fromCodePoint(
+      ...[...iso].map(
+        (letter) => letter.toUpperCase().charCodeAt(0) + 127397,
+      ),
+    ),
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+function getInitialCountry(): string {
+  if (typeof navigator === "undefined") return "IN";
+
+  const localeRegion = navigator.language.split("-").at(-1)?.toUpperCase();
+
+  return countries.some((country) => country.iso === localeRegion)
+    ? localeRegion!
+    : "IN";
+}
+
+function getRememberPreference(): boolean {
+  try {
+    return window.localStorage.getItem("briefready:remember-session") !== "false";
+  } catch {
+    return true;
+  }
+}
+
+function getPhoneE164(rawPhone: string, country: CountryOption): string {
+  const trimmed = rawPhone.trim();
+  const digits = trimmed.replace(/\D/g, "");
+  const nationalDigits =
+    country.iso === "IT" ? digits : digits.replace(/^0+/, "");
+
+  const international = trimmed.startsWith("+")
+    ? `+${digits}`
+    : `+${country.dialCode}${nationalDigits}`;
+
+  if (!/^\+[1-9]\d{7,14}$/.test(international)) {
+    throw new Error(
+      "Enter a valid number with its country code. The complete number must be 8–15 digits.",
+    );
+  }
+
+  return international;
+}
+
+function maskDestination(value: string, isEmail = false): string {
+  if (isEmail) {
+    const [localPart, domain] = value.split("@");
+
+    if (!localPart || !domain) return value;
+
+    return `${localPart.slice(0, 1)}${"•".repeat(
+      Math.max(3, localPart.length - 1),
+    )}@${domain}`;
+  }
+
+  if (value.length < 8) return value;
+
+  return `${value.slice(0, 3)}${"•".repeat(
+    Math.max(3, value.length - 7),
+  )}${value.slice(-4)}`;
+}
+
+function friendlyAuthError(problem: unknown): string {
+  const raw = problem instanceof Error ? problem.message : "";
+  const lower = raw.toLowerCase();
+
+  if (
+    raw.startsWith("Add your Supabase") ||
+    raw.startsWith("Enter ") ||
+    raw.startsWith("Your passwords") ||
+    raw.startsWith("Please agree")
+  ) {
+    return raw;
+  }
+
+  if (lower.includes("invalid login credentials")) {
+    return "Email or password is incorrect. Check your details and try again.";
+  }
+
+  if (lower.includes("email not confirmed")) {
+    return "Please confirm your email using the link we sent, then sign in.";
+  }
+
+  if (
+    lower.includes("password should be at least") ||
+    lower.includes("password must")
+  ) {
+    return "Choose a stronger password and try again.";
+  }
+
+  if (lower.includes("rate limit") || lower.includes("too many requests")) {
+    return "Too many attempts. Wait a little, then try again.";
+  }
+
+  if (
+    lower.includes("provider is not enabled") ||
+    lower.includes("unsupported provider")
+  ) {
+    return "This sign-in option is not enabled in your Supabase project yet.";
+  }
+
+  if (lower.includes("phone provider") || lower.includes("sms provider")) {
+    return "Phone sign-in is not configured in Supabase yet.";
+  }
+
+  if (
+    lower.includes("already registered") ||
+    lower.includes("already been registered")
+  ) {
+    return "An account may already exist for this address. Try signing in instead.";
+  }
+
+  return "We couldn’t complete sign-in. Check your details and try again.";
+}
+
+function GoogleMark() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5">
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.73 7.18l7.26 5.64c4.24-3.91 6.69-9.68 6.69-17.29Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.75-4.59l-7.98-6.2A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.94-2.13 15.92-5.8l-7.26-5.64c-2.02 1.36-4.61 2.17-8.66 2.17-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"
+      />
+    </svg>
+  );
+}
+
+function GitHubMark() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-5 w-5 fill-current"
+    >
+      <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.55.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.29-1.24-1.63-1.24-1.63-1.01-.69.08-.68.08-.68 1.12.08 1.7 1.15 1.7 1.15.99 1.69 2.6 1.2 3.23.92.1-.72.39-1.2.7-1.48-2.48-.28-5.1-1.24-5.1-5.51 0-1.22.44-2.21 1.15-2.99-.12-.28-.5-1.42.1-2.96 0 0 .94-.3 3.05 1.14a10.6 10.6 0 0 1 5.56 0c2.12-1.44 3.05-1.14 3.05-1.14.6 1.54.22 2.68.11 2.96.72.78 1.14 1.77 1.14 2.99 0 4.28-2.63 5.23-5.12 5.5.4.35.75 1.02.75 2.06v3.09c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z" />
+    </svg>
+  );
+}
+
+export default function LoginPage() {
+  const navigate = useNavigate();
+
+  const [method, setMethod] = useState<AuthMethod>("email");
+  const [mode, setMode] = useState<AccountMode>("login");
+  const [emailMode, setEmailMode] = useState<EmailMode>("password");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(getRememberPreference);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [selectedCountry, setSelectedCountry] = useState(getInitialCountry);
+  const [phone, setPhone] = useState("");
+  const [countryPickerOpen, setCountryPickerOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState("");
+  const [otpDigits, setOtpDigits] = useState(["", "", "", "", "", ""]);
+  const [otpSent, setOtpSent] = useState(false);
+  const [destination, setDestination] = useState("");
+  const [resendSeconds, setResendSeconds] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
+
+  const country =
+    countries.find((item) => item.iso === selectedCountry) ??
+    countries.find((item) => item.iso === "IN")!;
+
+  const filteredCountries = useMemo(() => {
+    const search = countrySearch.trim().toLowerCase().replace(/^\+/, "");
+
+    if (!search) return countries;
+
+    return countries.filter(
+      (item) =>
+        item.name.toLowerCase().includes(search) ||
+        item.iso.toLowerCase().includes(search) ||
+        item.dialCode.includes(search),
+    );
+  }, [countrySearch]);
+
+  useEffect(() => {
+    if (resendSeconds <= 0) return;
+
+    const timer = window.setTimeout(
+      () => setResendSeconds((seconds) => Math.max(0, seconds - 1)),
+      1000,
+    );
+
+    return () => window.clearTimeout(timer);
+  }, [resendSeconds]);
+
+  function clearNotices() {
+    setError("");
+    setMessage("");
+  }
+
+  function resetOtp() {
+    setOtpSent(false);
+    setOtpDigits(["", "", "", "", "", ""]);
+    setDestination("");
+    setResendSeconds(0);
+  }
+
+  function changeMethod(nextMethod: AuthMethod) {
+    setMethod(nextMethod);
+    setEmailMode("password");
+    resetOtp();
+    clearNotices();
+  }
+
+  function changeMode(nextMode: AccountMode) {
+    setMode(nextMode);
+
+    if (nextMode === "signup") {
+      setEmailMode("password");
+    }
+
+    resetOtp();
+    clearNotices();
+  }
+
+  function requireSupabase(): NonNullable<typeof supabase> {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error(
+        "Add your Supabase project URL and public publishable key to frontend/.env, then restart the frontend.",
+      );
+    }
+
+    return supabase;
+  }
+
+  function currentDestination(): string {
+    if (method === "email") {
+      const normalizedEmail = email.trim().toLowerCase();
+
+      if (!normalizedEmail) {
+        throw new Error("Enter your email address first.");
+      }
+
+      return normalizedEmail;
+    }
+
+    return getPhoneE164(phone, country);
+  }
+
+  function updatePhoneInput(value: string) {
+    const trimmed = value.trim();
+
+    if (trimmed.startsWith("+")) {
+      const digits = trimmed.replace(/\D/g, "");
+
+      const match = [...countries]
+        .filter((item) => digits.startsWith(item.dialCode))
+        .sort((a, b) => b.dialCode.length - a.dialCode.length)[0];
+
+      if (match) {
+        setSelectedCountry(match.iso);
+        setPhone(digits.slice(match.dialCode.length));
+        return;
+      }
+    }
+
+    setPhone(value);
+  }
+
+  async function sendOtp(
+    client: NonNullable<typeof supabase>,
+    resend = false,
+  ) {
+    const address = currentDestination();
+
+    if (method === "email") {
+      const { error: authError } = await client.auth.signInWithOtp({
+        email: address,
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo: `${window.location.origin}/chat`,
+        },
+      });
+
+      if (authError) throw authError;
+    } else {
+      const options = {
+        shouldCreateUser: mode === "signup",
+        ...(mode === "signup"
+          ? { data: { display_name: fullName.trim() } }
+          : {}),
+      };
+
+      const { error: authError } = await client.auth.signInWithOtp({
+        phone: address,
+        options,
+      });
+
+      if (authError) throw authError;
+    }
+
+    setDestination(address);
+    setOtpSent(true);
+    setOtpDigits(["", "", "", "", "", ""]);
+    setResendSeconds(30);
+    setMessage(
+      resend
+        ? "A new verification code has been sent."
+        : `We sent a verification code to ${maskDestination(
+            address,
+            method === "email",
+          )}.`,
+    );
+
+    window.setTimeout(() => otpRefs.current[0]?.focus(), 0);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    clearNotices();
+    setBusy(true);
+
+    try {
+      const client = requireSupabase();
+      setRememberSession(rememberMe);
+
+      if ((emailMode === "otp" && method === "email") || method === "phone") {
+        if (!otpSent) {
+          if (method === "phone" && mode === "signup" && fullName.trim().length < 2) {
+            throw new Error("Enter your full name to create an account.");
+          }
+
+          await sendOtp(client);
+          return;
+        }
+
+        const token = otpDigits.join("");
+
+        if (!/^\d{6}$/.test(token)) {
+          throw new Error("Enter the complete six-digit verification code.");
+        }
+
+        const address = destination || currentDestination();
+
+        const result =
+          method === "phone"
+            ? await client.auth.verifyOtp({
+                phone: address,
+                token,
+                type: "sms",
+              })
+            : await client.auth.verifyOtp({
+                email: address,
+                token,
+                type: "email",
+              });
+
+        if (result.error) throw result.error;
+
+        navigate("/chat", { replace: true });
+        return;
+      }
+
+      const normalizedEmail = email.trim().toLowerCase();
+
+      if (mode === "login") {
+        const { error: authError } =
+          await client.auth.signInWithPassword({
+            email: normalizedEmail,
+            password,
+          });
+
+        if (authError) throw authError;
+
+        navigate("/chat", { replace: true });
+        return;
+      }
+
+      if (fullName.trim().length < 2) {
+        throw new Error("Enter your full name.");
+      }
+
+      if (password !== confirmPassword) {
+        throw new Error("Your passwords do not match.");
+      }
+
+      if (!acceptedTerms) {
+        throw new Error(
+          "Please agree to the Terms of Service and Privacy Policy to create an account.",
+        );
+      }
+
+      const { data, error: authError } = await client.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/chat`,
+          data: {
+            display_name: fullName.trim(),
+            accepted_terms_at: new Date().toISOString(),
+          },
+        },
+      });
+
+      if (authError) throw authError;
+
+      if (data.session) {
+        navigate("/chat", { replace: true });
+      } else {
+        setMessage(
+          "Your account was created. Check your email to verify it, then sign in.",
+        );
+      }
+    } catch (problem) {
+      setError(friendlyAuthError(problem));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signInWithProvider(provider: OAuthProvider) {
+    clearNotices();
+    setBusy(true);
+
+    try {
+      const client = requireSupabase();
+      setRememberSession(rememberMe);
+
+      const { error: authError } = await client.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `${window.location.origin}/chat`,
+        },
+      });
+
+      if (authError) throw authError;
+    } catch (problem) {
+      setError(friendlyAuthError(problem));
+      setBusy(false);
+    }
+  }
+
+  function changeOtpDigit(index: number, value: string) {
+    const pastedDigits = value.replace(/\D/g, "").slice(0, 6);
+
+    if (pastedDigits.length > 1) {
+      setOtpDigits(
+        Array.from({ length: 6 }, (_, position) => pastedDigits[position] ?? ""),
+      );
+      otpRefs.current[Math.min(pastedDigits.length, 5)]?.focus();
+      return;
+    }
+
+    const digit = pastedDigits;
+
+    setOtpDigits((current) =>
+      current.map((item, position) => (position === index ? digit : item)),
+    );
+
+    if (digit && index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  }
+
+  function handleOtpKeyDown(
+    index: number,
+    event: KeyboardEvent<HTMLInputElement>,
+  ) {
+    if (event.key === "Backspace" && !otpDigits[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+
+    if (event.key === "ArrowLeft" && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+
+    if (event.key === "ArrowRight" && index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  }
+
+  function pasteOtp(event: ClipboardEvent<HTMLDivElement>) {
+    const pasted = event.clipboardData
+      .getData("text")
+      .replace(/\D/g, "")
+      .slice(0, 6);
+
+    if (!pasted) return;
+
+    event.preventDefault();
+
+    setOtpDigits(
+      Array.from({ length: 6 }, (_, index) => pasted[index] ?? ""),
+    );
+
+    otpRefs.current[Math.min(pasted.length, 5)]?.focus();
+  }
+
+  async function resendOtp() {
+    if (resendSeconds > 0 || busy) return;
+
+    clearNotices();
+    setBusy(true);
+
+    try {
+      await sendOtp(requireSupabase(), true);
+    } catch (problem) {
+      setError(friendlyAuthError(problem));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const heading = otpSent
+    ? `Check your ${method === "phone" ? "phone" : "email"}`
+    : mode === "signup"
+      ? "Create your account"
+      : "Welcome to BriefReady";
+
+  return (
+    <main className="grid min-h-screen bg-white lg:grid-cols-2">
+      <section className="flex flex-col justify-between bg-ink px-7 py-8 text-white sm:px-12 lg:px-16 lg:py-12">
+        <Link
+          to="/login"
+          className="flex items-center gap-3 text-lg font-bold"
+          aria-label="BriefReady home"
+        >
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-lime text-ink">
+            b.
+          </span>
+          BriefReady
+        </Link>
+
+        <div className="my-16 max-w-lg lg:my-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-lime">
+            A little more clarity
+          </p>
+
+          <h1 className="mt-5 text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
+            Good work starts with a clear ask.
+          </h1>
+
+          <p className="mt-5 max-w-md text-base leading-7 text-white/65">
+            Sign in to organize your projects and generate smarter project briefs.
+          </p>
+
+          <div className="mt-10 rounded-2xl border border-white/10 bg-white/6 p-5">
+            <p className="text-sm leading-6 text-white/80">
+              “We turned a loose email into a brief the whole team could actually use.”
+            </p>
+            <p className="mt-4 text-xs text-white/50">
+              A calmer Monday, every Monday.
+            </p>
+          </div>
+        </div>
+
+        <p className="hidden text-xs text-white/35 lg:block">
+          BriefReady · Make the next step clear
+        </p>
+      </section>
+
+      <section className="flex items-center justify-center px-5 py-10 sm:px-10">
+        <div className="w-full max-w-md">
+          <div
+            className="mb-6 grid grid-cols-2 rounded-xlbg-[#f3f5f1] p-1"
+            role="tablist"
+            aria-label="Sign-in method"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={method === "email"}
+              onClick={() => changeMethod("email")}
+              className={`rounded-lg py-2.5 text-sm font-semibold ${
+                method === "email"
+                  ? "bg-white text-ink shadow-sm"
+                  : "text-slate-500"
+              }`}
+            >
+              Email
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={method === "phone"}
+              onClick={() => changeMethod("phone")}
+              className={`rounded-lg py-2.5 text-sm font-semibold ${
+                method === "phone"
+                  ? "bg-white text-ink shadow-sm"
+                  : "text-slate-500"
+              }`}
+            >
+              Phone
+            </button>
+          </div>
+
+          {!otpSent && (
+            <div
+              className="mb-6 grid grid-cols-2 rounded-xl bg-[#f3f5f1] p-1"
+              role="tablist"
+              aria-label="Account action"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "login"}
+                onClick={() => changeMode("login")}
+                className={`rounded-lg py-2.5 text-sm font-semibold ${
+                  mode === "login"
+                    ? "bg-white text-ink shadow-sm"
+                    : "text-slate-500"
+                }`}
+              >
+                Log in
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "signup"}
+                onClick={() => changeMode("signup")}
+                className={`rounded-lg py-2.5 text-sm font-semibold ${
+                  mode === "signup"
+                    ? "bg-white text-ink shadow-sm"
+                    : "text-slate-500"
+                }`}
+              >
+                Create account
+              </button>
+            </div>
+          )}
+
+          {method === "email" && mode === "login" && !otpSent && (
+            <div className="mb-5 flex gap-4 text-sm">
+              <button
+                type="button"
+                onClick={() => {
+                  setEmailMode("password");
+                  resetOtp();
+                  clearNotices();
+                }}
+                className={`font-semibold ${
+                  emailMode === "password"
+                    ? "text-ink"
+                    : "text-slate-400 hover:text-ink"
+                }`}
+              >
+                Password
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEmailMode("otp");
+                  resetOtp();
+                  clearNotices();
+                }}
+                className={`font-semibold ${
+                  emailMode === "otp"
+                    ? "text-ink"
+                    : "text-slate-400 hover:text-ink"
+                }`}
+              >
+                Email code
+              </button>
+            </div>
+          )}
+
+          <h2 className="text-3xl font-semibold tracking-tight text-ink">
+            {heading}
+          </h2>
+
+          <p className="mt-2 text-sm leading-6 text-slate-500">
+            {otpSent
+              ? `Enter the six-digit code sent to ${maskDestination(
+                  destination,
+                  method === "email",
+                )}.`
+              : method === "phone"
+                ? "Use your mobile number to receive a one-time sign-in code."
+                : emailMode === "otp"
+                  ? "We’ll email a one-time code. Your email provider must be enabled in Supabase."
+                  : mode === "login"
+                    ? "Sign in to organize your projects and pick up where you left off."
+                    : "Create an account and get your first project brief ready."}
+          </p>
+
+          <form
+            className="mt-7 space-y-4"
+            onSubmit={(event) => void submit(event)}
+          >
+            {mode === "signup" && !otpSent && (
+              <label className="block text-sm font-medium text-ink">
+                Full name
+                <input
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  autoComplete="name"
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  placeholder="Your name"
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-moss focus:ring-4 focus:ring-moss/10"
+                />
+              </label>
+            )}
+
+            {method === "email" && (
+              <label className="block text-sm font-medium text-ink">
+                Email address
+                <input
+                  required
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  disabled={otpSent}
+                  placeholder="you@company.com"
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-moss focus:ring-4 focus:ring-moss/10 disabled:bg-slate-50"
+                />
+              </label>
+            )}
+
+            {method === "phone" && !otpSent && (
+              <div className="space-y-3">
+                <span className="block text-sm font-medium text-ink">
+                  Country or region
+                </span>
+
+                <div className="relative">
+                  <button
+                    type="button"
+                    aria-expanded={countryPickerOpen}
+                    aria-haspopup="listbox"
+                    onClick={() => {
+                      setCountryPickerOpen((open) => !open);
+                      setCountrySearch("");
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm outline-none focus:border-moss focus:ring-4 focus:ring-moss/10"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="text-lg" aria-hidden="true">
+                        {country.flag}
+                      </span>
+                      <span>{country.name}</span>
+                      <span className="text-slate-500">+{country.dialCode}</span>
+                    </span>
+                    <span className="text-slate-400" aria-hidden="true">
+                      ⌄
+                    </span>
+                  </button>
+
+                  {countryPickerOpen && (
+                    <div className="absolute z-20 mt-2 w-full rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                      <input
+                        autoFocus
+                        type="search"
+                        aria-label="Search countries"
+                        value={countrySearch}
+                        onChange={(event) =>
+                          setCountrySearch(event.target.value)
+                        }
+                        placeholder="Search country or calling code"
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-moss"
+                      />
+
+                      <div
+                        role="listbox"
+                        aria-label="Countries"
+                        className="mt-2 max-h-56 overflow-y-auto"
+                      >
+                        {filteredCountries.length ? (
+                          filteredCountries.map((item) => (
+                            <button
+                              key={item.iso}
+                              type="button"
+                              role="option"
+                              aria-selected={item.iso === country.iso}
+                              onClick={() => {
+                                setSelectedCountry(item.iso);
+                                setCountryPickerOpen(false);
+                                setCountrySearch("");
+                              }}
+                              className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-[#f3f5f1]"
+                            >
+                              <span className="flex items-center gap-2">
+                                <span aria-hidden="true">{item.flag}</span>
+                                <span>
+                                  {item.name}{" "}
+                                  <span className="text-xs text-slate-400">
+                                    ({item.iso})
+                                  </span>
+                                </span>
+                              </span>
+                              <span className="text-slate-500">
+                                +{item.dialCode}
+                              </span>
+                            </button>
+                          ))
+                        ) : (
+                          <p className="px-3 py-4 text-sm text-slate-500">
+                            No country matched that search.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <label className="block text-sm font-medium text-ink">
+                  Mobile number
+                  <div className="mt-2 flex rounded-xl border border-slate-200 focus-within:border-moss focus-within:ring-4 focus-within:ring-moss/10">
+                    <span className="flex items-center border-r border-slate-200 px-3 text-sm text-slate-500">
+                      +{country.dialCode}
+                    </span>
+                    <input
+                      required
+                      type="tel"
+                      autoComplete="tel-national"
+                      inputMode="tel"
+                      value={phone}
+                      onChange={(event) =>
+                        updatePhoneInput(event.target.value)
+                      }
+                      placeholder="Phone number"
+                      className="min-w-0 flex-1 rounded-r-xl px-3 py-3 text-sm outline-none"
+                    />
+                  </div>
+                </label>
+
+                <p className="text-xs leading-5 text-slate-400">
+                  We’ll format the number with the selected calling code. Your
+                  SMS provider must support the destination.
+                </p>
+              </div>
+            )}
+
+            {method === "email" &&
+              emailMode === "password" &&
+              !otpSent && (
+                <>
+                  <label className="block text-sm font-medium text-ink">
+                    Password
+                    <span className="mt-2 flex rounded-xl border border-slate-200 focus-within:border-moss focus-within:ring-4 focus-within:ring-moss/10">
+                      <input
+                        required
+                        type={showPassword ? "text" : "password"}
+                        minLength={8}
+                        autoComplete={
+                          mode === "login"
+                            ? "current-password"
+                            : "new-password"
+                        }
+                        value={password}
+                        onChange={(event) =>
+                          setPassword(event.target.value)
+                        }
+                        placeholder={
+                          mode === "login"
+                            ? "Your password"
+                            : "At least 8 characters"
+                        }
+                        className="min-w-0 flex-1 rounded-l-xl px-4 py-3 text-sm outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowPassword((visible) => !visible)
+                        }
+                        aria-label={
+                          showPassword ? "Hide password" : "Show password"
+                        }
+                        className="px-3 text-xs font-semibold text-moss"
+                      >
+                        {showPassword ? "Hide" : "Show"}
+                      </button>
+                    </span>
+                  </label>
+
+                  {mode === "signup" && (
+                    <label className="block text-sm font-medium text-ink">
+                      Confirm password
+                      <input
+                        required
+                        type={showPassword ? "text" : "password"}
+                        minLength={8}
+                        autoComplete="new-password"
+                        value={confirmPassword}
+                        onChange={(event) =>
+                          setConfirmPassword(event.target.value)
+                        }
+                        placeholder="Re-enter your password"
+                        className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-moss focus:ring-4 focus:ring-moss/10"
+                      />
+                    </label>
+                  )}
+                </>
+              )}
+
+            {otpSent && (
+              <div>
+                <span className="block text-sm font-medium text-ink">
+                  Six-digit verification code
+                </span>
+
+                <div className="mt-2 flex justify-between gap-2" onPaste={pasteOtp}>
+                  {otpDigits.map((digit, index) => (
+                    <input
+                      key={index}
+                      ref={(node) => {
+                        otpRefs.current[index] = node;
+                      }}
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete={index === 0 ? "one-time-code" : "off"}
+                      aria-label={`Code digit ${index + 1}`}
+                      value={digit}
+                      onChange={(event) =>
+                        changeOtpDigit(index, event.target.value)
+                      }
+                      onKeyDown={(event) =>
+                        handleOtpKeyDown(index, event)
+                      }
+                      maxLength={1}
+                      className="h-12 w-11 rounded-xl border border-slate-200 text-center text-lg font-semibold text-ink outline-none focus:border-moss focus:ring-4 focus:ring-moss/10 sm:w-12"
+                    />
+                  ))}
+                </div>
+
+                <div className="mt-3 flex items-center justify-between text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetOtp();
+                      clearNotices();
+                    }}
+                    className="font-semibold text-moss hover:underline"
+                  >
+                    Change {method === "phone" ? "number" : "email"}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={resendSeconds > 0 || busy}
+                    onClick={() => void resendOtp()}
+                    className="font-semibold text-moss hover:underline disabled:cursor-not-allowed disabled:text-slate-400"
+                  >
+                    {resendSeconds > 0
+                      ? `Resend code in ${resendSeconds}s`
+                      : "Resend code"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {mode === "login" && !otpSent && (
+              <label className="flex items-center gap-2 text-sm text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(event) => setRememberMe(event.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-[#365d4a]"
+                />
+                Keep me signed in on this device
+              </label>
+            )}
+
+            {mode === "signup" && !otpSent && (
+              <label className="flex items-start gap-2 text-xs leading-5 text-slate-600">
+                <input
+                  required
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(event) => setAcceptedTerms(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#365d4a]"
+                />
+                <span>
+                  I agree to the{" "}
+                  <a href="/terms" className="font-semibold text-moss underline">
+                    Terms of Service
+                  </a>{" "}
+                  and{" "}
+                  <a href="/privacy" className="font-semibold text-moss underline">
+                    Privacy Policy
+                  </a>
+                  .
+                </span>
+              </label>
+            )}
+
+            {error && (
+              <p
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-5 text-rose-800"
+              >
+                {error}
+              </p>
+            )}
+
+            {message && (
+              <p
+                role="status"
+                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-5 text-emerald-800"
+              >
+                {message}
+              </p>
+            )}
+
+            <button
+              disabled={busy}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-moss disabled:cursor-wait disabled:opacity-60"
+              type="submit"
+            >
+              {busy && (
+                <span
+                  className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                  aria-hidden="true"
+                />
+              )}
+              {busy
+                ? "Please wait…"
+                : otpSent
+                  ? "Verify and continue"
+                  : method === "phone"
+                    ? "Send SMS code"
+                    : emailMode === "otp"
+                      ? "Send email code"
+                      : mode === "login"
+                        ? "Log in"
+                        : "Create account"}
+              {!busy && <span aria-hidden="true">→</span>}
+            </button>
+          </form>
+
+          {method === "email" &&
+            mode === "login" &&
+            emailMode === "password" &&
+            !otpSent && (
+              <Link
+                to="/password-reset"
+                className="mt-4 inline-block text-sm font-semibold text-moss hover:underline"
+              >
+                Forgot your password?
+              </Link>
+            )}
+
+          {!otpSent && (
+            <>
+              <div className="my-6 flex items-center gap-3">
+                <span className="h-px flex-1 bg-slate-200" />
+                <span className="text-xs text-slate-400">or continue with</span>
+                <span className="h-px flex-1 bg-slate-200" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void signInWithProvider("google")}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-ink hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <GoogleMark />
+                  Google
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void signInWithProvider("github")}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-ink hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <GitHubMark />
+                  GitHub
+                </button>
+              </div>
+            </>
+          )}
+
+          <p className="mt-5 text-xs leading-5 text-slate-400">
+            Supabase Auth securely manages your sign-in credentials. BriefReady
+            never stores or displays your password. SMS, email OTP, Google, and
+            GitHub must be enabled in your Supabase project.
+          </p>
+        </div>
+      </section>
+    </main>
+  );
+}

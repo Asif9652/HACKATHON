@@ -1,0 +1,10 @@
+node_modules/
+.next/
+out/
+dist/
+tmp/
+data/briefs.json
+.env*
+!.env.example
+npm-debug.log*
+*.zip
